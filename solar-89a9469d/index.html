@@ -57,6 +57,31 @@ main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env
 .row2>*,.grid>*,.g2>*{min-width:0}input,select{min-width:0}
 input[readonly]{opacity:.75}
 @media(max-width:560px){.kpi{grid-template-columns:1fr}.big{overflow-wrap:anywhere}}
+
+/* お客様向けA4提案書 */
+#printSheet{display:none}
+.previewing #tabSim>*:not(#printSheet){display:none!important}
+.previewing>*:not(#tabSim){display:none!important}
+.previewing #printSheet{display:block;background:#fff;color:#111;border-radius:8px;padding:14px;margin:12px 0}
+.ps-t{width:100%;border-collapse:collapse;margin:4px 0 10px}
+.ps-t th,.ps-t td{border:1px solid #999;padding:4px 8px;text-align:left;font-size:.9rem;color:#111;background:#fff}
+.ps-t th{background:#e8f3ec}.ps-t td.r{text-align:right;white-space:nowrap}
+.ps-kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}
+.ps-kpi div{border:1px solid #999;border-radius:6px;padding:6px;text-align:center;font-size:.85rem}
+.ps-kpi b{display:block;font-size:1.3rem;color:#b3430a}
+#printSheet h3{font-size:1.05rem;border-left:4px solid #1a6b4a;padding-left:6px;margin:12px 0 4px;color:#111}
+.ps-title{font-size:1.5rem;font-weight:700}.ps-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:2px solid #1a6b4a;padding-bottom:6px}
+.ps-meta{font-size:.85rem;text-align:right}.ps-foot{font-size:.8rem;color:#555}#ps_notes{font-size:.8rem}#ps_notes li{margin:2px 0}
+@page{size:A4;margin:11mm}
+@media print{
+ html,body{background:#fff!important;color:#111!important}
+ main>*:not(#tabSim){display:none!important}
+ #tabSim>*:not(#printSheet){display:none!important}
+ #printSheet{display:block!important;color:#111;background:#fff;font-size:10.5pt;line-height:1.5;padding:0;margin:0}
+ .ps-page{break-after:page}.ps-page:last-child{break-after:auto}
+ .ps-title{font-size:18pt}.ps-t th,.ps-t td{font-size:10pt}.ps-kpi b{font-size:15pt}.ps-meta{font-size:9.5pt}#ps_notes{font-size:9pt}.ps-foot{font-size:9pt}
+ .noprint{display:none!important}
+}
 </style>
 </head>
 <body>
@@ -129,7 +154,7 @@ input[readonly]{opacity:.75}
 <details><summary>詳細設定(自家消費率・効率・単価の上昇 など)</summary>
 <div class="grid" style="margin-top:8px">
  <div><label>自家消費率(蓄電池なし・%)</label><input id="selfRate" type="number" value="35"></div>
- <div><label>蓄電池の使える容量(kWh)</label><input id="effKwh" type="number" step="0.1" value="10.1"></div>
+ <div><label>蓄電池の使える容量(kWh・蓄電池の容量に合わせて自動。手で直せます)</label><input id="effKwh" type="number" step="0.1" value="10.1"></div>
  <div><label>充放電の往復効率(%)</label><input id="eff" type="number" value="85"></div>
  <div><label>天候で満充電にならない分を引いた利用率(%)</label><input id="fillRate" type="number" value="65"></div>
  <div><label>放電が夜の安い時間帯に当たる割合(%)</label><input id="nightShare" type="number" value="10"></div>
@@ -177,13 +202,24 @@ input[readonly]{opacity:.75}
 <p class="note">青=使用量、緑=発電量(蓄電池ありの場合の自家消費は上の表を参照)。月ごとの形は概算です。</p>
 </section>
 
+<section class="card noprint" id="sheetCard">
+<h2>お客様向けA4提案書</h2>
+<div class="grid">
+ <div><label>お客様のお名前(任意・この端末の外には送りません)</label><input id="custName" type="text" placeholder="例: 山田 太郎"></div>
+ <div><label>担当者名(任意)</label><input id="staffName" type="text" placeholder="例: 営業 太郎"></div>
+</div>
+<div class="row" style="margin-top:8px"><button id="psPreview" type="button">提案書を見る(プレビュー)</button><button id="psPrint" type="button">印刷する / PDFにする</button></div>
+<p class="note" id="sheetMsg" style="color:var(--warn);font-weight:700"></p>
+<p class="note">入力欄を除いた、結果・グラフ・前提だけのA4・2ページです。iPadは「共有→プリント」から、PDFとして保存できます。</p>
+</section>
+
 <section class="card warn">
 <b>この画面の前提(お客様への説明に必ず添えてください)</b>
 <ul style="margin:.4em 0 0;padding-left:1.2em">
 <li>本試算は目安であり、発電量・電気代の削減額を保証するものではありません。天候・屋根の影・積雪・出力制御・パネルの経年劣化・ご家庭の使い方で変わります。</li>
 <li>発電量=容量×年間発電量の係数×屋根の向き(「実績寄り」は他の公的データからの逆算値、「控えめ」は東京都の前提)。月ごとの配分は概算です。</li>
 <li>電気料金は東京電力エナジーパートナーの2026年11月1日見直し後の単価表(税込・燃料費調整を除く)。国の電気代支援は含みません。実際はお客様の検針票の単価を優先してください。</li>
-<li>屋根の向き・勾配の補正は、NEDO日射量データベース(MONSOLA-11)の東京地点の斜面日射量から、地域補正は同データベースの各地点の南向き30°の年間日射量の比(東京=100%)から計算した概算です。影の補正は、現地確認にもとづく営業の目安で、実測ではありません。出典: NEDO 日射量データベース。</li>
+<li>屋根の向き・勾配の補正は、NEDO日射量データベース(MONSOLA-11)の東京地点の斜面日射量から、地域補正は同データベースの各地点の南向き30°の年間日射量の比(東京=100%)から計算した概算です。影の補正は、現地での確認にもとづく目安で、実測ではありません。出典: NEDO 日射量データベース。</li>
 <li>売電は2026年度認定の住宅用FIT(1〜4年目24円・5〜10年目8.3円)を想定。11年目以降は8.5円と仮定(法定の価格ではありません)。</li>
 <li>補助金は交付決定前で確定ではありません。予算・受付状況・要件で変わります。ローンは元利均等・手数料等を含まない概算です。</li>
 <li>パワコン交換・定期点検・蓄電池の交換などの費用は含んでいません。定期点検が必要です。</li>
@@ -191,6 +227,24 @@ input[readonly]{opacity:.75}
 </ul>
 <p class="note" id="stamp"></p>
 </section>
+
+<div id="printSheet">
+<div class="ps-page">
+ <div class="ps-head"><div><div class="ps-title">太陽光・蓄電池 ご提案(試算書)</div><div id="ps_for" style="font-size:1.1em;margin-top:2px"></div></div><div class="ps-meta" id="ps_meta"></div></div>
+ <p id="ps_warn" style="color:#b00020;font-weight:700;margin:4px 0"></p>
+ <h3>1. ご提案内容</h3><table class="ps-t" id="ps_content"></table>
+ <h3>2. お支払い(ローン)の目安</h3><table class="ps-t" id="ps_loan"></table><p class="ps-foot" style="margin:0 0 6px">※補助金は工事のあとに入金されます。入金までの間は、補助金の金額を一時的にお立て替えいただく場合があります。月々のお支払いの目安は、補助金を引いた後の借入額で計算しています。</p>
+ <h3>3. 毎月の収支の目安</h3><div class="ps-kpi" id="ps_kpi"></div><table class="ps-t" id="ps_phase"></table>
+ <h3>4. 電気代のイメージ(1年目・月平均)</h3><div class="ps-kpi" id="ps_ba"></div><p id="ps_baText" style="margin:4px 0"></p>
+</div>
+<div class="ps-page">
+ <h3 id="ps_h5">5. 蓄電池を入れると(1年目)</h3><table class="ps-t" id="ps_cmp"></table><p id="ps_blackout" style="font-size:.9em;margin:2px 0"></p>
+ <h3>6. 月別の発電量と使用量(1年目)</h3><svg id="ps_chart" viewBox="0 0 640 220" width="100%" style="color:#111"></svg><p class="ps-foot" style="margin:0">青=使用量、緑=発電量。月ごとの形は概算です。</p>
+ <h3>この試算の前提(必ずお読みください)</h3><div id="ps_notes"></div>
+ <p class="ps-foot" id="ps_stamp"></p>
+</div>
+<p class="noprint" style="margin:8px 0 0"><button id="psBack" type="button">入力画面に戻る</button> <button id="psPrint2" type="button">印刷する / PDFにする</button></p>
+</div>
 </div>
 </main>
 
@@ -372,16 +426,17 @@ function render(){
   $("rBenefit").textContent=yen(b14);
   var net=pay-b14;
   $("rNet").textContent=net<=0?"実質 ¥0":yen(net);
-  var phr=[[1,4],[5,10],[11,Math.max(11,Math.round(yrs))]];
-  var tb=$("phaseTable").tBodies[0];tb.innerHTML="";
+  var yf=Math.max(1,Math.floor(yrs));var phr=[[1,4],[5,10],[11,Math.max(11,yf)]];
+  var tb=$("phaseTable").tBodies[0];tb.innerHTML="";var phaseRows=[];
   phr.forEach(function(p){
-    if(p[0]>Math.round(yrs)&&p[0]>11)return;
-    var ym=Math.min(p[1],Math.max(p[0],Math.round(yrs)));
-    if(p[0]>Math.round(yrs))return;
+    if(p[0]>yf&&p[0]>11)return;
+    var ym=Math.min(p[1],Math.max(p[0],yf));
+    if(p[0]>yf)return;
     var b=Math.round(avgMonthlyBenefit(p[0],ym,hasBat)),n=pay-b;
     var tr=document.createElement("tr");
     tr.innerHTML="<td>"+(p[0]===ym?p[0]+"年目":p[0]+"〜"+ym+"年目")+"</td><td>"+yen(pay)+"</td><td>"+yen(b)+"</td><td><b>"+(n<=0?"余り "+yen(-n):"負担 "+yen(n))+"</b></td>";
     tb.appendChild(tr);
+    phaseRows.push({l:(p[0]===ym?p[0]+"年目":p[0]+"〜"+ym+"年目"),b:b,n:n});
   });
   var sen="月々"+yen(pay)+"のお支払いに対して、電気代の減る分と売電収入で月平均"+yen(b14)+"("+lbl+")。";
   sen+= net>0 ? "実質の負担は月"+yen(net)+(hasBat?"で、停電時にも備えられます。":"です。") : "毎月"+yen(-net)+"の余りが出る見込みです。";
@@ -392,7 +447,7 @@ function render(){
   $("baNow").textContent=yen(nowM);$("baAfter").textContent=yen(afterM);$("baSale").textContent=yen(saleM);
   var saleTxt=saleM>=1?("売電収入が月"+yen(saleM)+"あるので、"+(diffM<=0?(nowOver>0?"電気代のお支払いは":"使用量分の電気代は")+"差し引きで月"+yen(-diffM)+"の余りが出る見込みです。":"差し引きで月"+yen(diffM)+"です。")):"売電収入はありません。";
   $("baSentence").textContent="いまの電気代 月"+yen(nowM)+" → 導入後は、買う電気代が月"+yen(afterM)+"。"+saleTxt+(nowOver>0?"":"(基本料金などは別です)");
-  $("baNote").textContent=(nowOver>0?"いまの電気代は、入力された請求額の平均です。":"いまの電気代は、使用量×単価の概算です(基本料金は含みません)。検針票の請求額を入れると、その金額を使います。")+""+(saleM>=1?"売電収入は1年目の単価("+num("s1")+"円)で、5年目から下がります(上の表のとおり)。":"")+((nowOver>0&&nowOver<saveM)?" 入力された請求額が導入後の削減見込みより小さいため、買う電気代は0円としています。使用量と請求額が合っているか確認してください。":"");
+  $("baNote").textContent=(nowOver>0?"いまの電気代は、入力された請求額の平均です。":"いまの電気代は、使用量×単価の概算です(基本料金は含みません)。検針票の請求額を入れると、その金額を使います。")+""+(saleM>=1?"売電収入は1年目の単価("+num("s1")+"円)で、5年目から下がります(上の表のとおり)。":"")+((nowOver>0&&nowOver<saveM)?" 入力された請求額が導入後の削減見込みより小さいため、買う電気代は残りの使用分だけの最小の見込み額としています。使用量と請求額が合っているか確認してください。":"");
   var cb=$("cmpTable").tBodies[0];cb.innerHTML="";
   function row(l,a,b){var tr=document.createElement("tr");tr.innerHTML="<td>"+l+"</td><td>"+a+"</td><td>"+b+"</td>";cb.appendChild(tr);}
   function pct(x){return isFinite(x)?(x*100).toFixed(0)+"%":"—";}
@@ -414,8 +469,53 @@ function render(){
     $("rSentence").textContent+=" (発電量を控えめ(1,000kWh/kW)に見た場合は月平均"+yen(bc)+"。)";
   }
   drawChart(y1);
+  var sw=[];
+  if(!(cost>0))sw.push("見積金額が入っていません");
+  if(yrsBad)sw.push("返済年数を1〜50年で入れてください");
+  if(cost>0&&sub>cost)sw.push("補助金が見積金額を超えています");
+  if(negs)sw.push("マイナスの値が入っています");
+  if(!(num("pvKw")>0))sw.push("太陽光の容量が0です");
+  if(!(num("annual")>0))sw.push("年間の使用量が0です");
+  if(hasBat&&num("effKwh")>num("batKwh"))sw.push("使える容量が蓄電池の容量を超えています");
+  window.__sheetWarn=sw;
+  fillSheet({warn:sw,cost:cost,sub:sub,down:down,principal:principal,rate:rate,yrs:yrs,pay:pay,lbl:lbl,b14:b14,net:net,hasBat:hasBat,y1:y1,y1n:y1n,nowM:nowM,afterM:afterM,saleM:saleM,phaseRows:phaseRows,gf:gf0});
   $("stamp").textContent="作成日 "+new Date().toLocaleDateString("ja-JP")+" ／ 単価は東電2026年11月見直し後・補助金は令和8年度東京都の目安";
 }
+
+
+function fillSheet(S){
+  var esc=function(t){return String(t).replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c];});};
+  var man=function(v){return (v/10000).toFixed(1).replace(/\.0$/,"")+"万円";};
+  var nm=$("custName").value.trim(),st=$("staffName").value.trim();
+  $("ps_for").textContent=nm?nm+" 様":"";
+  $("ps_meta").innerHTML="作成日 "+new Date().toLocaleDateString("ja-JP")+(st?"<br>担当 "+esc(st):"");
+  $("ps_warn").textContent=S.warn.length?"※入力内容に確認が必要です: "+S.warn.join("、"):"";
+  var plan=$("plan").selectedOptions[0].textContent;
+  var region=Math.abs((S.gf.reg-1)*100)>0.05?("・地域補正 "+((S.gf.reg-1)*100>=0?"+":"")+((S.gf.reg-1)*100).toFixed(1)+"%"):"";
+  var shade=parseFloat($("shade").value)>0?("・影 −"+$("shade").value+"%"):"";
+  var rows=[["太陽光",num("pvKw")+"kW(屋根の向き: "+$("orient").selectedOptions[0].textContent+"・"+num("slope")+"寸勾配"+region+shade+")"],
+    ["蓄電池",S.hasBat?num("batKwh")+"kWh(使える容量 "+num("effKwh")+"kWh)":"なし"],
+    ["電気料金プラン",plan],["年間の使用量",Math.round(num("annual")).toLocaleString()+" kWh(検針票ベースの目安)"],
+    ["年間の発電量(1年目)",Math.round(S.y1.gen).toLocaleString()+" kWh"]];
+  $("ps_content").innerHTML=rows.map(function(r){return "<tr><th style='width:30%'>"+r[0]+"</th><td>"+esc(r[1])+"</td></tr>";}).join("");
+  var lr=[["見積金額",man(S.cost)],["補助金(予定・確定ではありません)",man(S.sub)],["頭金",man(S.down)],["借入額(見積−補助金−頭金)",man(S.principal)],
+    ["金利・返済年数",S.rate+"%・"+S.yrs+"年(元利均等)"],["月々のお支払い(目安)",yen(S.pay)]];
+  $("ps_loan").innerHTML=lr.map(function(r){return "<tr><th style='width:46%'>"+r[0]+"</th><td class='r'>"+esc(r[1])+"</td></tr>";}).join("");
+  var netTxt=S.net<=0?"余り "+yen(-S.net):"負担 "+yen(S.net);
+  $("ps_kpi").innerHTML="<div>月々のローン返済<b>"+yen(S.pay)+"</b></div><div>電気代の減る分＋売電収入<br>("+S.lbl+" 月平均)<b>"+yen(S.b14)+"</b></div><div>実質の月々<br>("+S.lbl+")<b>"+netTxt+"</b></div>";
+  $("ps_phase").innerHTML="<tr><th>期間</th><th>月々の返済</th><th>電気代メリット(月平均)</th><th>実質の月々</th></tr>"+S.phaseRows.map(function(r){return "<tr><td>"+r.l+"</td><td class='r'>"+yen(S.pay)+"</td><td class='r'>"+yen(r.b)+"</td><td class='r'><b>"+(r.n<=0?"余り "+yen(-r.n):"負担 "+yen(r.n))+"</b></td></tr>";}).join("");
+  $("ps_ba").innerHTML="<div>いまの電気代<b>"+yen(S.nowM)+"</b></div><div>導入後に買う電気代<b>"+yen(S.afterM)+"</b></div><div>売電収入(1年目)<b>"+yen(S.saleM)+"</b></div>";
+  $("ps_baText").textContent=$("baSentence").textContent+" "+$("baNote").textContent.replace(/ 入力された請求額が[\s\S]*$/,"").replace(/検針票の請求額を入れると、その金額を使います。/,"");
+  $("ps_cmp").innerHTML=$("cmpTable").innerHTML;
+  $("ps_cmp").style.display=S.hasBat?"":"none";
+  $("ps_h5").textContent=S.hasBat?"5. 蓄電池を入れると(1年目)":"5. 停電時について";
+  $("ps_blackout").textContent=$("blackout").textContent;
+  $("ps_chart").innerHTML=$("chart").innerHTML;
+  var nt=document.querySelector("#tabSim section.card.warn");
+  $("ps_notes").innerHTML=nt?nt.innerHTML.replace(/ id="[^"]*"/g,"").replace(/<b>[\s\S]*?<\/b>/,"").replace("実際はお客様の検針票の単価を優先してください。","実際のお支払いは、検針票の単価で決まります。").replace(/<p class="note">[\s\S]*?<\/p>/,""):"";
+  $("ps_stamp").textContent="作成日 "+new Date().toLocaleDateString("ja-JP")+" ／ 単価は東電2026年11月見直し後・補助金は令和8年度東京都の目安";
+}
+function togglePreview(on){document.querySelector("main").classList.toggle("previewing",on);window.scrollTo(0,0);}
 
 function drawChart(T){
   var svg=$("chart"),W=640,H=220,pl=36,pb=24,pt=10,mw=(W-pl)/12;
@@ -436,6 +536,9 @@ function drawChart(T){
 // ---- 初期化 --------------------------------------------------------
 (function init(){
   document.querySelectorAll("#tabSim input[type=number]").forEach(function(e){if(!SIGNED[e.id]&&e.id!=="regionPct"&&!e.hasAttribute("min"))e.min=0;});
+  var effTouched=false;
+  $("effKwh").addEventListener("input",function(){effTouched=true;});
+  $("batKwh").addEventListener("input",function(){if(!effTouched){$("effKwh").value=Math.round(num("batKwh")*10.1/11.4*10)/10;}});
   var sel=$("plan");
   Object.keys(PLANS).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=PLANS[k].name;sel.appendChild(o);});
   sel.value="smartlife";
@@ -473,6 +576,17 @@ function drawChart(T){
     $("regionNote").textContent=$("addr").value.trim()===""?"":(k?("判定: "+REGIONS[k].n+"(NEDOの日射量データ・東京比 "+(regionPctOf(k)>=0?"+":"")+regionPctOf(k).toFixed(1)+"%)"):"該当する地点がないため、東京の値(補正0%)を使います");
     render();
   });
+  function sheetGo(mode){
+    render();
+    var w=window.__sheetWarn||[];
+    if(w.length){$("sheetMsg").textContent="提案書を作る前に、次を確認してください: "+w.join("、")+"。";return;}
+    $("sheetMsg").textContent="";
+    if(mode==="preview")togglePreview(true);else window.print();
+  }
+  $("psPreview").addEventListener("click",function(){sheetGo("preview");});
+  $("psBack").addEventListener("click",function(){togglePreview(false);});
+  $("psPrint").addEventListener("click",function(){sheetGo("print");});
+  $("psPrint2").addEventListener("click",function(){sheetGo("print");});
   // 東京都の補助(令和8年度)の自動計算。手で直した金額も使えます
   var lastAuto=null;
   function subCalc(){
