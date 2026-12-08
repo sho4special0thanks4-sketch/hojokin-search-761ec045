@@ -62,12 +62,18 @@ main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env
 <div id="tabSim">
 
 <section class="card" id="inputTop">
-<h2>入力(ここに入れると、①と②に反映されます)</h2>
+<h2>入力(ここに入れると、①と②に自動で反映されます)</h2>
 <div class="grid">
  <div><label>見積金額(万円・太陽光＋蓄電池の合計)</label><input id="cost" type="number" step="1" value="385"></div>
  <div><label>頭金(万円)</label><input id="down" type="number" step="1" value="0"></div>
- <div><label>補助金(万円・事前に確認した金額)</label><input id="subsidy" type="number" step="0.1" value="184.8"></div>
+ <div><label>補助金(万円・自動で入ります。手で直せます)</label><input id="subsidy" type="number" step="0.1" value="184.8"></div>
 </div>
+<div class="grid" style="margin-top:8px">
+ <div><label>パワコンの定格出力(kW・補助の対象は太陽光kWとの小さい方)</label><input id="pcsKw" type="number" step="0.1" min="0" value="5.9"></div>
+ <div><label>DR(需給調整)に参加する(+10万円)</label><label style="display:flex;gap:8px;align-items:center;color:inherit;font-size:1rem"><input type="checkbox" id="dr" style="width:auto"> 参加する</label></div>
+ <div><label>DRで新たに付けるIoT機器の台数(5万円/台)</label><input id="iot" type="number" step="1" min="0" value="0"></div>
+</div>
+<div class="row" style="margin-top:8px"><span class="note" id="subHint"></span><button id="subReset" type="button">自動の金額に戻す</button></div>
 <p class="note">金利と返済年数は、下の①に入れます。</p>
 </section>
 
@@ -405,8 +411,33 @@ function drawChart(T){
     $("regionNote").textContent=$("addr").value.trim()===""?"":(k?("判定: "+REGIONS[k].n+"(NEDOの日射量データ・東京比 "+(regionPctOf(k)>=0?"+":"")+regionPctOf(k).toFixed(1)+"%)"):"該当する地点がないため、東京の値(補正0%)を使います");
     render();
   });
+  // 東京都の補助(令和8年度)の自動計算。手で直した金額も使えます
+  var lastAuto=null;
+  function subCalc(){
+    var pv=num("pvKw"),pcs=num("pcsKw"),bat=num("batKwh");
+    var eff=pcs>0?Math.min(pv,pcs):pv;eff=Math.floor(eff*100+1e-9)/100;
+    var pvS=0;
+    if(eff>0){pvS=eff<=3.75?Math.min(450000,eff*150000):eff*120000;pvS=Math.floor(pvS/1000)*1000;}
+    var batS=0;
+    if(bat>0){batS=bat*100000;if($("dr").checked){batS+=100000+Math.floor(num("iot"))*50000;}else{batS=Math.min(batS,1200000);}}
+    return {pv:pvS,bat:batS,total:pvS+batS,eff:eff};
+  }
+  function subHint(){
+    var c=subCalc(),cur=parseFloat($("subsidy").value)||0,a=Math.round(c.total/1000)/10;
+    $("subHint").textContent="自動計算: "+a.toFixed(1)+"万円(太陽光 "+(c.pv/10000).toFixed(1)+"万円("+c.eff+"kW)＋蓄電池 "+(c.bat/10000).toFixed(1)+"万円)。陸屋根・機能性PVの上乗せは含みません"+(Math.abs(cur-a)>0.05?" ／ いまは手で入れた金額です":"");
+  }
+  function applySub(force){
+    var a=Math.round(subCalc().total/1000)/10;
+    if(force===true||lastAuto===null||a!==lastAuto){$("subsidy").value=a.toFixed(1);lastAuto=a;}
+    subHint();
+    render();
+  }
+  ["pvKw","batKwh","pcsKw","dr","iot"].forEach(function(id){$(id).addEventListener("input",function(){applySub();});$(id).addEventListener("change",function(){applySub();});});
+  $("subsidy").addEventListener("input",subHint);
+  $("subReset").addEventListener("click",function(){applySub(true);});
   $("loanAmt").addEventListener("input",render);
   applyPlan();
+  applySub(true);
 })();
 </script>
 </body>
