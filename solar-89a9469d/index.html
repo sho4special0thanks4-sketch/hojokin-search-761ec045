@@ -54,11 +54,14 @@ button{min-height:44px;font-size:16px}
 input[type=checkbox]{width:24px!important;height:24px;min-height:0;flex:none}
 summary{padding:10px 0;min-height:44px}
 main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.row2>*,.grid>*,.g2>*{min-width:0}input,select{min-width:0}
+input[readonly]{opacity:.75}
+@media(max-width:560px){.kpi{grid-template-columns:1fr}.big{overflow-wrap:anywhere}}
 </style>
 </head>
 <body>
 <main>
-<h1>太陽光・蓄電池 提案ツール <span class="note">補助金・ローン・発電量(営業用・試算の目安)</span></h1>
+<h1>太陽光・蓄電池 提案ツール <span class="note">補助金・ローン・発電量(試算の目安)</span></h1>
 <div id="tabSim">
 
 <section class="card" id="inputTop">
@@ -72,8 +75,10 @@ main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env
  <div><label>パワコンの定格出力(kW・補助の対象は太陽光kWとの小さい方)</label><input id="pcsKw" type="number" step="0.1" min="0" value="5.9"></div>
  <div><label>DR(需給調整)に参加する(+10万円)</label><label style="display:flex;gap:8px;align-items:center;color:inherit;font-size:1rem"><input type="checkbox" id="dr" style="width:auto"> 参加する</label></div>
  <div><label>DRで新たに付けるIoT機器の台数(5万円/台)</label><input id="iot" type="number" step="1" min="0" value="0"></div>
+ <div><label>蓄電池の補助の条件</label><label style="display:flex;gap:8px;align-items:center;color:inherit;font-size:1rem"><input type="checkbox" id="pvOk" style="width:auto" checked> 太陽光が既設、または同時に設置する</label></div>
 </div>
 <div class="row" style="margin-top:8px"><span class="note" id="subHint"></span><button id="subReset" type="button">自動の金額に戻す</button></div>
+<p class="note" id="subWarn" style="color:var(--warn)"></p>
 <p class="note">金利と返済年数は、下の①に入れます。</p>
 </section>
 
@@ -90,6 +95,7 @@ main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env
  <div><small>100万円あたりの月々</small><span class="big" id="loanPer100">-</span></div>
  <div><small>総支払額 / うち利息</small><b id="loanTotal">-</b></div>
 </div>
+<p class="note" id="yearsWarn" style="color:var(--warn)"></p>
 <p class="note" id="loanAfter" style="font-weight:700"></p>
 <table id="loanTable"><thead><tr><th>返済年数</th><th>100万円あたり月々</th><th>この借入額の月々</th></tr></thead><tbody></tbody></table>
 <p class="note">ボーナス払い・手数料・保証料は含みません。実際の金利・条件はローン会社の見積書が優先です。</p>
@@ -120,7 +126,7 @@ main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env
  <div><label>自家消費率(蓄電池なし・%)</label><input id="selfRate" type="number" value="35"></div>
  <div><label>蓄電池の使える容量(kWh)</label><input id="effKwh" type="number" step="0.1" value="10.1"></div>
  <div><label>充放電の往復効率(%)</label><input id="eff" type="number" value="85"></div>
- <div><label>天候のばらつきで使い切れない分の補正(%)</label><input id="fillRate" type="number" value="65"></div>
+ <div><label>天候で満充電にならない分を引いた利用率(%)</label><input id="fillRate" type="number" value="65"></div>
  <div><label>放電が夜の安い時間帯に当たる割合(%)</label><input id="nightShare" type="number" value="10"></div>
  <div><label>電気代の上昇(年%)</label><input id="up" type="number" step="0.5" value="0"></div>
  <div><label>パネルの劣化(年%)</label><input id="deg" type="number" step="0.1" value="0.5"></div>
@@ -139,11 +145,11 @@ main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env
 <h2>結果</h2>
 <div class="flow">
  <div><small>月々のローン返済</small><span class="big" id="rPay">-</span></div>
- <div><small>電気代の減る分＋売電収入(1〜4年目 月平均)</small><span class="big" id="rBenefit">-</span></div>
- <div><small>実質の月々の負担(1〜4年目・マイナスなら0円)</small><span class="big" id="rNet">-</span></div>
+ <div><small id="lblBen">電気代の減る分＋売電収入(1〜4年目 月平均)</small><span class="big" id="rBenefit">-</span></div>
+ <div><small id="lblNet">実質の月々の負担(1〜4年目・マイナスなら0円)</small><span class="big" id="rNet">-</span></div>
 </div>
 <p id="rSentence" style="font-weight:600"></p>
-<table id="phaseTable"><thead><tr><th>期間</th><th>月々の返済</th><th>電気代メリット(月平均)</th><th>実質の月々(プラス=余る分)</th></tr></thead><tbody></tbody></table>
+<table id="phaseTable"><thead><tr><th>期間</th><th>月々の返済</th><th>電気代メリット(月平均)</th><th>実質の月々(負担／余り)</th></tr></thead><tbody></tbody></table>
 <p class="note">売電単価は5年目から下がるため、実質の負担は途中で変わります(上の表のとおり)。</p>
 </section>
 
@@ -190,17 +196,19 @@ var GEN_SHARE = [80,85,105,115,120,100,105,110,90,85,75,75]; // 東京の月別�
 var LOAD_SHAPE = [1.13,1.12,1.03,0.92,0.88,0.90,1.03,1.10,1.02,0.88,0.90,1.09];
 var DAYS = [31,28,31,30,31,30,31,31,30,31,30,31];
 var $ = function(id){return document.getElementById(id);};
-function num(id){var v=parseFloat($(id).value);return isFinite(v)?v:0;}
-function yen(x){var r=Math.round(x);return (r<0?"−":"")+"¥"+Math.abs(r).toLocaleString("ja-JP");}
-function pmt(P,ratePct,years){var r=ratePct/100/12,n=Math.round(years*12);if(n<=0||P<=0)return 0;if(r===0)return P/n;return P*r/(1-Math.pow(1+r,-n));}
+var SIGNED={adj:1,up:1};
+function num(id){var v=parseFloat($(id).value);if(!isFinite(v))return 0;if(!SIGNED[id]&&v<0)return 0;return Math.max(-1e9,Math.min(v,1e9));}
+function yen(x){if(!isFinite(x))return "—";var r=Math.round(x);return (r<0?"−":"")+"¥"+Math.abs(r).toLocaleString("ja-JP");}
+function pmt(P,ratePct,years){var r=ratePct/100/12,n=Math.round(years*12);if(!(n>0))return NaN;if(!(P>0))return 0;if(r===0)return P/n;return P*r/(1-Math.pow(1+r,-n));}
 
 // ---- ① ローン ------------------------------------------------------
 function renderLoan(){
   var rate=num("rate"),yrs=num("years"),amt=num("loanAmt")*10000;
+  if(!(yrs>=1&&yrs<=50))yrs=0;
   var m=pmt(amt,rate,yrs);
   $("loanMonthly").textContent=yen(m);
   $("loanPer100").textContent=yen(pmt(1000000,rate,yrs));
-  $("loanTotal").textContent=yen(m*yrs*12)+" / "+yen(m*yrs*12-amt);
+  $("loanTotal").textContent=yrs>0?yen(m*yrs*12)+" / "+yen(m*yrs*12-amt):"—";
   var tb=$("loanTable").tBodies[0];tb.innerHTML="";
   var ys=[5,10,15,20,25,30];
   if(yrs>0&&ys.indexOf(yrs)<0)ys.push(yrs);
@@ -268,7 +276,7 @@ function detectRegion(addr){
 function regionPctOf(key){return (REGIONS[key].v/REGIONS.tokyo.v-1)*100;}
 function genFactors(){
   return {roof:roofFactor(parseFloat($("orient").value)||0,num("slope")),
-          reg:1+(parseFloat($("regionPct").value)||0)/100,
+          reg:1+Math.max(-50,Math.min(50,parseFloat($("regionPct").value)||0))/100,
           shade:1-(parseFloat($("shade").value)||0)/100};
 }
 
@@ -282,7 +290,8 @@ function simYear(year,withBattery){
   var pDay=Math.max(0,num("pDay")+adj)*up, pNight=Math.max(0,num("pNight")+adj)*up;
   var ns=num("nightShare")/100;
   var pEve=pDay*(1-ns)+pNight*ns;
-  var selfRate=num("selfRate")/100,eff=num("eff")/100,fill=num("fillRate")/100;
+  var clamp=function(x,a,b){return Math.min(b,Math.max(a,x));};
+  var selfRate=clamp(num("selfRate")/100,0,1),eff=clamp(num("eff")/100,0.3,1),fill=clamp(num("fillRate")/100,0,1);
   var cap=withBattery?num("effKwh"):0;
   var sp=sellPrice(year);
   var T={gen:0,load:0,self:0,disch:0,sold:0,saveSelf:0,saveBat:0,sale:0,gridIn:0,perMonth:[]};
@@ -323,14 +332,20 @@ function render(){
   var principal=Math.max(0,cost-sub-down);
   $("loanAmt").value=Math.round(Math.max(0,cost-down)/10000);
   renderLoan();
-  $("loanAfter").textContent="補助金("+(sub/10000).toFixed(1)+"万円)を引いた後の借入額 "+(principal/10000).toFixed(1)+"万円 の月々の返済:  "+yen(pmt(principal,num("rate"),num("years")));
-  var yrs=num("years"),rate=num("rate");
-  var pay=pmt(principal,rate,yrs);
+  var yrs0=num("years"),rate=num("rate"),yrsBad=!(yrs0>=1&&yrs0<=50),yrs=yrsBad?20:yrs0;
+  var pay=Math.round(pmt(principal,rate,yrs));
+  $("loanAfter").textContent="補助金("+(sub/10000).toFixed(1)+"万円)を引いた後の借入額 "+(principal/10000).toFixed(1)+"万円 の月々の返済:  "+(yrsBad?"—":yen(pay));
+  $("yearsWarn").textContent=yrsBad?"返済年数は1〜50年で入れてください。いまは20年で仮に計算しています。":"";
+  var negs=[].some.call(document.querySelectorAll("#tabSim input[type=number]"),function(e){return !SIGNED[e.id]&&e.id!=="regionPct"&&parseFloat(e.value)<0;});
+  $("subWarn").textContent=((cost>0&&sub>cost)?"補助金が見積金額を超えています。金額を確認してください。 ":"")+(negs?"マイナスの値は0として計算しています。":"");
   var gf0=genFactors();
-  $("genNote").textContent="発電量の補正: 屋根の向き・勾配 "+(gf0.roof*100).toFixed(1)+"%(南向き最適=100%) × 地域 "+(gf0.reg*100).toFixed(1)+"%(東京=100%) × 影 "+(gf0.shade*100).toFixed(0)+"% = 合計 "+(gf0.roof*gf0.reg*gf0.shade*100).toFixed(1)+"%"+(num("slope")>10?"(勾配は10寸=45°までの値で計算)":"");
+  $("genNote").textContent="発電量の補正: 屋根の向き・勾配 "+(gf0.roof*100).toFixed(1)+"%(南向き最適=100%) × 地域 "+(gf0.reg*100).toFixed(1)+"%(東京=100%) × 影 "+(gf0.shade*100).toFixed(0)+"% = 合計 "+(gf0.roof*gf0.reg*gf0.shade*100).toFixed(1)+"%"+(num("slope")>10?"(勾配は10寸=45°までの値で計算)":"")+($("slope").value.trim()===""?"(勾配が未入力のため、0寸=水平として計算)":"");
   var hasBat=num("batKwh")>0;
   var y1=simYear(1,hasBat),y1n=simYear(1,false);
-  var b14=avgMonthlyBenefit(1,Math.min(4,yrs),hasBat);
+  var n1=Math.max(1,Math.min(4,Math.floor(yrs))),lbl=n1===1?"1年目":"1〜"+n1+"年目";
+  var b14=Math.round(avgMonthlyBenefit(1,n1,hasBat));
+  $("lblBen").textContent="電気代の減る分＋売電収入("+lbl+" 月平均)";
+  $("lblNet").textContent="実質の月々の負担("+lbl+"・マイナスなら0円)";
   $("rPay").textContent=yen(pay);
   $("rBenefit").textContent=yen(b14);
   var net=pay-b14;
@@ -341,18 +356,18 @@ function render(){
     if(p[0]>Math.round(yrs)&&p[0]>11)return;
     var ym=Math.min(p[1],Math.max(p[0],Math.round(yrs)));
     if(p[0]>Math.round(yrs))return;
-    var b=avgMonthlyBenefit(p[0],ym,hasBat),n=pay-b;
+    var b=Math.round(avgMonthlyBenefit(p[0],ym,hasBat)),n=pay-b;
     var tr=document.createElement("tr");
-    tr.innerHTML="<td>"+(p[0]===ym?p[0]+"年目":p[0]+"〜"+ym+"年目")+"</td><td>"+yen(pay)+"</td><td>"+yen(b)+"</td><td><b>"+(n<=0?"プラス "+yen(-n):yen(n))+"</b></td>";
+    tr.innerHTML="<td>"+(p[0]===ym?p[0]+"年目":p[0]+"〜"+ym+"年目")+"</td><td>"+yen(pay)+"</td><td>"+yen(b)+"</td><td><b>"+(n<=0?"余り "+yen(-n):"負担 "+yen(n))+"</b></td>";
     tb.appendChild(tr);
   });
-  var sen="月々"+yen(pay)+"のお支払いに対して、電気代の減る分と売電収入で月平均"+yen(b14)+"(1〜4年目)。";
-  sen+= net>0 ? "実質の負担は月"+yen(net)+(hasBat?"で、停電時にも備えられます。":"です。") : "毎月の収支はプラス"+yen(-net)+"の見込みです。";
+  var sen="月々"+yen(pay)+"のお支払いに対して、電気代の減る分と売電収入で月平均"+yen(b14)+"("+lbl+")。";
+  sen+= net>0 ? "実質の負担は月"+yen(net)+(hasBat?"で、停電時にも備えられます。":"です。") : "毎月"+yen(-net)+"の余りが出る見込みです。";
   $("rSentence").textContent=sen;
 
   var cb=$("cmpTable").tBodies[0];cb.innerHTML="";
   function row(l,a,b){var tr=document.createElement("tr");tr.innerHTML="<td>"+l+"</td><td>"+a+"</td><td>"+b+"</td>";cb.appendChild(tr);}
-  function pct(x){return (x*100).toFixed(0)+"%";}
+  function pct(x){return isFinite(x)?(x*100).toFixed(0)+"%":"—";}
   row("年間の発電量",Math.round(y1n.gen).toLocaleString()+" kWh",Math.round(y1.gen).toLocaleString()+" kWh");
   row("使った電気のうち、自宅の発電でまかなえた割合",pct(y1n.self/y1n.load),pct((y1.self+y1.disch)/y1.load));
   row("売る電気",Math.round(y1n.sold).toLocaleString()+" kWh",Math.round(y1.sold).toLocaleString()+" kWh");
@@ -367,7 +382,7 @@ function render(){
   var sel=$("yield");var cons=1000;
   if(parseFloat(sel.value)!==cons){
     var old=sel.value;sel.value=String(cons);
-    var bc=avgMonthlyBenefit(1,Math.min(4,yrs),hasBat);sel.value=old;
+    var bc=avgMonthlyBenefit(1,n1,hasBat);sel.value=old;
     $("rSentence").textContent+=" (発電量を控えめ(1,000kWh/kW)に見た場合は月平均"+yen(bc)+"。)";
   }
   drawChart(y1);
@@ -392,6 +407,7 @@ function drawChart(T){
 
 // ---- 初期化 --------------------------------------------------------
 (function init(){
+  document.querySelectorAll("#tabSim input[type=number]").forEach(function(e){if(!SIGNED[e.id]&&e.id!=="regionPct"&&!e.hasAttribute("min"))e.min=0;});
   var sel=$("plan");
   Object.keys(PLANS).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=PLANS[k].name;sel.appendChild(o);});
   sel.value="smartlife";
@@ -419,12 +435,12 @@ function drawChart(T){
     var pvS=0;
     if(eff>0){pvS=eff<=3.75?Math.min(450000,eff*150000):eff*120000;pvS=Math.floor(pvS/1000)*1000;}
     var batS=0;
-    if(bat>0){batS=bat*100000;if($("dr").checked){batS+=100000+Math.floor(num("iot"))*50000;}else{batS=Math.min(batS,1200000);}}
+    if(bat>0&&$("pvOk").checked){batS=bat*100000;if($("dr").checked){batS+=100000+Math.floor(num("iot"))*50000;}else{batS=Math.min(batS,1200000);}}
     return {pv:pvS,bat:batS,total:pvS+batS,eff:eff};
   }
   function subHint(){
     var c=subCalc(),cur=parseFloat($("subsidy").value)||0,a=Math.round(c.total/1000)/10;
-    $("subHint").textContent="自動計算: "+a.toFixed(1)+"万円(太陽光 "+(c.pv/10000).toFixed(1)+"万円("+c.eff+"kW)＋蓄電池 "+(c.bat/10000).toFixed(1)+"万円)。陸屋根・機能性PVの上乗せは含みません"+(Math.abs(cur-a)>0.05?" ／ いまは手で入れた金額です":"");
+    $("subHint").textContent="自動計算: "+a.toFixed(1)+"万円(太陽光 "+(c.pv/10000).toFixed(1)+"万円("+c.eff+"kW)＋蓄電池 "+(c.bat/10000).toFixed(1)+"万円)。陸屋根・機能性PVの上乗せは含みません"+(num("batKwh")>0&&!$("pvOk").checked?"。太陽光がないため、蓄電池の補助は対象外として計算しています":"")+(Math.abs(cur-a)>0.05?" ／ いまは手で入れた金額です":"");
   }
   function applySub(force){
     var a=Math.round(subCalc().total/1000)/10;
@@ -432,7 +448,7 @@ function drawChart(T){
     subHint();
     render();
   }
-  ["pvKw","batKwh","pcsKw","dr","iot"].forEach(function(id){$(id).addEventListener("input",function(){applySub();});$(id).addEventListener("change",function(){applySub();});});
+  ["pvKw","batKwh","pcsKw","dr","iot","pvOk"].forEach(function(id){$(id).addEventListener("input",function(){applySub();});$(id).addEventListener("change",function(){applySub();});});
   $("subsidy").addEventListener("input",subHint);
   $("subReset").addEventListener("click",function(){applySub(true);});
   $("loanAmt").addEventListener("input",render);
