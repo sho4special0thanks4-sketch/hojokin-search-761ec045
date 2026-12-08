@@ -81,6 +81,13 @@ input[readonly]{opacity:.75}
  #printSheet{display:block!important;color:#111;background:#fff;font-size:10.5pt;line-height:1.5;padding:0;margin:0}
  .ps-page{break-after:page}.ps-page:last-child{break-after:auto}
  .ps-title{font-size:18pt}.ps-t th,.ps-t td{font-size:10pt}.ps-kpi b{font-size:15pt}.ps-meta{font-size:9.5pt}#ps_notes{font-size:9pt}.ps-foot{font-size:9pt}
+ #printSheet{line-height:1.38}
+ #printSheet h3{margin:8px 0 3px;font-size:11.5pt}
+ .ps-t{margin:3px 0 6px}
+ .ps-t th,.ps-t td{padding:2px 7px;font-size:9.5pt}
+ .ps-kpi{margin:4px 0}.ps-kpi div{padding:3px 4px;font-size:9.5pt}.ps-kpi b{font-size:14pt}
+ .ps-head{padding-bottom:4px}.ps-title{font-size:17pt}
+ #ps_baText{font-size:9.5pt}
  .noprint{display:none!important}
 }
 </style>
@@ -96,6 +103,7 @@ input[readonly]{opacity:.75}
  <div><label>見積金額(万円・太陽光＋蓄電池の合計)</label><input id="cost" type="number" step="1" value="385"></div>
  <div><label>頭金(万円)</label><input id="down" type="number" step="1" value="0"></div>
  <div><label>補助金(万円・自動で入ります。手で直せます)</label><input id="subsidy" type="number" step="0.1" value="184.8"></div>
+ <div><label>補助金が入るまでの月数(工事から・目安)</label><input id="subMonths" type="number" step="1" min="0" value="6"></div>
 </div>
 <div class="grid" style="margin-top:8px">
  <div><label>パワコンの定格出力(kW・補助の対象は太陽光kWとの小さい方)</label><input id="pcsKw" type="number" step="0.1" min="0" value="5.9"></div>
@@ -174,7 +182,7 @@ input[readonly]{opacity:.75}
 <section class="card hero" id="result">
 <h2>結果</h2>
 <div class="flow">
- <div><small>月々のローン返済</small><span class="big" id="rPay">-</span></div>
+ <div><small>月々のローン返済<br>(補助金を返済に充てたあと)</small><span class="big" id="rPay">-</span></div>
  <div><small id="lblBen">電気代の減る分＋売電収入(1〜4年目 月平均)</small><span class="big" id="rBenefit">-</span></div>
  <div><small id="lblNet">実質の月々(1〜4年目・余りまたは負担)</small><span class="big" id="rNet">-</span></div>
 </div>
@@ -234,9 +242,9 @@ input[readonly]{opacity:.75}
  <div class="ps-head"><div><div class="ps-title">太陽光・蓄電池 ご提案(試算書)</div><div id="ps_for" style="font-size:1.1em;margin-top:2px"></div></div><div class="ps-meta" id="ps_meta"></div></div>
  <p id="ps_warn" style="color:#b00020;font-weight:700;margin:4px 0"></p>
  <h3>1. ご提案内容</h3><table class="ps-t" id="ps_content"></table>
- <h3>2. お支払い(ローン)の目安</h3><table class="ps-t" id="ps_loan"></table><p class="ps-foot" style="margin:0 0 6px">※補助金は工事のあとに入金されます。入金までの間は、補助金の金額を一時的にお立て替えいただく場合があります。月々のお支払いの目安は、補助金を引いた後の借入額で計算しています。</p>
+ <h3>2. お支払い(ローン)の目安</h3><table class="ps-t" id="ps_loan"></table><p class="ps-foot" style="margin:0 0 6px">※補助金は工事のあとに入金されます。入金までの月々は補助金を引く前の借入額で計算し、入金された補助金を返済に充てたあとの月々は、借入残高から補助金を引いて同じ金利・残りの期間で計算した目安です。入金の時期や返済への充て方は、ご契約のローンによって異なります。</p>
  <h3>3. 毎月の収支の目安</h3><div class="ps-kpi" id="ps_kpi"></div><table class="ps-t" id="ps_phase"></table>
- <h3>4. 電気代のイメージ(1年目・月平均)</h3><div class="ps-kpi" id="ps_ba"></div><p id="ps_baText" style="margin:4px 0"></p>
+ <h3>4. 電気代のイメージ(1年目・月平均)</h3><div class="ps-kpi" id="ps_ba"></div><p id="ps_baText" style="margin:4px 0;font-weight:600"></p><p class="ps-foot" id="ps_baNote" style="margin:0"></p>
 </div>
 <div class="ps-page">
  <h3 id="ps_h5">5. 蓄電池を入れると(1年目)</h3><table class="ps-t" id="ps_cmp"></table><p id="ps_blackout" style="font-size:.9em;margin:2px 0"></p>
@@ -410,8 +418,15 @@ function render(){
   $("loanAmt").value=Math.round(Math.max(0,cost-down)/10000);
   renderLoan();
   var yrs0=num("years"),rate=num("rate"),yrsBad=!(yrs0>=1&&yrs0<=50),yrs=yrsBad?20:yrs0;
-  var pay=Math.round(pmt(principal,rate,yrs));
-  $("loanAfter").textContent="補助金("+(sub/10000).toFixed(1)+"万円)を引いた後の借入額 "+(principal/10000).toFixed(1)+"万円 の月々の返済:  "+(yrsBad?"—":yen(pay));
+  var nMon=Math.round(yrs*12),r12=rate/100/12,P0=Math.max(0,cost-down);
+  var mSub=Math.max(0,Math.min(Math.round(num("subMonths")),nMon-1));
+  var pay0=Math.round(pmt(P0,rate,yrs));
+  var balM=P0;
+  if(mSub>0){var pm0=pmt(P0,rate,yrs);balM=r12===0?P0-pm0*mSub:P0*Math.pow(1+r12,mSub)-pm0*(Math.pow(1+r12,mSub)-1)/r12;}
+  var balAfter=Math.max(0,balM-sub);
+  var pay=Math.round(pmt(balAfter,rate,(nMon-mSub)/12));
+  var preOn=mSub>0&&sub>0&&pay0!==pay;
+  $("loanAfter").textContent=preOn?("補助金が入るまで(最初の"+mSub+"か月)は 月"+(yrsBad?"—":yen(pay0))+" → 補助金("+(sub/10000).toFixed(1)+"万円)を返済に充てたあと(借入残高 "+(balAfter/10000).toFixed(1)+"万円)は 月"+(yrsBad?"—":yen(pay))+"(残り"+(nMon-mSub)+"か月・同じ金利)"):("補助金("+(sub/10000).toFixed(1)+"万円)を引いた後の借入額 "+(principal/10000).toFixed(1)+"万円 の月々の返済:  "+(yrsBad?"—":yen(pay)));
   $("yearsWarn").textContent=yrsBad?"返済年数は1〜50年で入れてください。いまは20年で仮に計算しています。":"";
   var negs=[].some.call(document.querySelectorAll("#tabSim input[type=number]"),function(e){return !SIGNED[e.id]&&e.id!=="regionPct"&&parseFloat(e.value)<0;});
   $("subWarn").textContent=((cost>0&&sub>cost)?"補助金が見積金額を超えています。金額を確認してください。 ":"")+(negs?"マイナスの値は0として計算しています。":"");
@@ -429,18 +444,26 @@ function render(){
   $("rNet").textContent=net<=0?"余り "+yen(-net):"負担 "+yen(net);
   var yf=Math.max(1,Math.ceil(yrs));var phr=[[1,4],[5,10],[11,Math.max(11,yf)]];
   var tb=$("phaseTable").tBodies[0];tb.innerHTML="";var phaseRows=[];
+  if(mSub>0&&sub>0&&pay0!==pay){
+    var bPre=Math.round(avgMonthlyBenefit(1,1,hasBat)),nPre=pay0-bPre;
+    var trp=document.createElement("tr");
+    trp.innerHTML="<td>補助金が入るまで(最初の"+mSub+"か月)</td><td>"+yen(pay0)+"</td><td>"+yen(bPre)+"</td><td><b>"+(nPre<=0?"余り "+yen(-nPre):"負担 "+yen(nPre))+"</b></td>";
+    tb.appendChild(trp);
+    phaseRows.push({l:"補助金が入るまで(最初の"+mSub+"か月)",pay:pay0,b:bPre,n:nPre});
+  }
   phr.forEach(function(p){
     if(p[0]>yf&&p[0]>11)return;
     var ym=Math.min(p[1],Math.max(p[0],yf));
     if(p[0]>yf)return;
     var b=Math.round(avgMonthlyBenefit(p[0],ym,hasBat)),n=pay-b;
     var tr=document.createElement("tr");
-    tr.innerHTML="<td>"+(p[0]===ym?p[0]+"年目":p[0]+"〜"+ym+"年目")+"</td><td>"+yen(pay)+"</td><td>"+yen(b)+"</td><td><b>"+(n<=0?"余り "+yen(-n):"負担 "+yen(n))+"</b></td>";
+    tr.innerHTML="<td>"+(p[0]===ym?p[0]+"年目":p[0]+"〜"+ym+"年目")+(mSub>0&&sub>0&&pay0!==pay?"(補助金入金後)":"")+"</td><td>"+yen(pay)+"</td><td>"+yen(b)+"</td><td><b>"+(n<=0?"余り "+yen(-n):"負担 "+yen(n))+"</b></td>";
     tb.appendChild(tr);
-    phaseRows.push({l:(p[0]===ym?p[0]+"年目":p[0]+"〜"+ym+"年目"),b:b,n:n});
+    phaseRows.push({l:(p[0]===ym?p[0]+"年目":p[0]+"〜"+ym+"年目")+(mSub>0&&sub>0&&pay0!==pay?"(補助金入金後)":""),pay:pay,b:b,n:n});
   });
-  var sen="月々"+yen(pay)+"のお支払いに対して、電気代の減る分と売電収入で月平均"+yen(b14)+"("+lbl+")。";
-  sen+= net>0 ? "実質の負担は月"+yen(net)+(hasBat?"で、停電時にも備えられます。":"です。") : "毎月"+yen(-net)+"の余りが出る見込みです。";
+  var preS=mSub>0&&sub>0&&pay0!==pay;
+  var sen=preS?("補助金が入るまでの最初の"+mSub+"か月は月々"+yen(pay0)+"。補助金を返済に充てたあとは月々"+yen(pay)+"で、電気代の減る分と売電収入は月平均"+yen(b14)+"("+lbl+")。"):("月々"+yen(pay)+"のお支払いに対して、電気代の減る分と売電収入で月平均"+yen(b14)+"("+lbl+")。");
+  sen+= net>0 ? (preS?"補助金が入ったあとの":"")+"実質の負担は月"+yen(net)+(hasBat?"で、停電時にも備えられます。":"です。") : (preS?"補助金が入ったあとは":"")+"毎月"+yen(-net)+"の余りが出る見込みです。";
   $("rSentence").textContent=sen;
 
   var nowOver=num("nowBill"),nowM=nowOver>0?nowOver:y1.before/12,saveM=(y1.saveSelf+y1.saveBat)/12,saleM=y1.sale/12;
@@ -482,8 +505,9 @@ function render(){
   if(nowOver>0&&nowOver<saveM)sw.push("いまの電気代(請求額)が導入後の削減見込みより小さい値です");
   if(!yrsBad&&yrs0!==Math.floor(yrs0))sw.push("返済年数は整数で入れてください");
   if(cost/10000>100000)sw.push("見積金額が大きすぎます");
+  if(num("subMonths")>36)sw.push("補助金が入るまでの月数が長すぎます(目安は数か月)");
   window.__sheetWarn=sw;
-  fillSheet({warn:sw,cost:cost,sub:sub,down:down,principal:principal,rate:rate,yrs:yrs,pay:pay,lbl:lbl,b14:b14,net:net,hasBat:hasBat,y1:y1,y1n:y1n,nowM:nowM,afterM:afterM,saleM:saleM,phaseRows:phaseRows,gf:gf0});
+  fillSheet({pay0:pay0,mSub:mSub,balAfter:balAfter,P0:P0,nMon:nMon,warn:sw,cost:cost,sub:sub,down:down,principal:principal,rate:rate,yrs:yrs,pay:pay,lbl:lbl,b14:b14,net:net,hasBat:hasBat,y1:y1,y1n:y1n,nowM:nowM,afterM:afterM,saleM:saleM,phaseRows:phaseRows,gf:gf0});
   $("stamp").textContent="作成日 "+new Date().toLocaleDateString("ja-JP")+" ／ 単価は東電2026年11月見直し後・補助金は令和8年度東京都の目安";
 }
 
@@ -503,14 +527,24 @@ function fillSheet(S){
     ["電気料金プラン",plan],["年間の使用量",Math.round(num("annual")).toLocaleString()+" kWh(検針票ベースの目安)"],
     ["年間の発電量(1年目)",Math.round(S.y1.gen).toLocaleString()+" kWh"]];
   $("ps_content").innerHTML=rows.map(function(r){return "<tr><th style='width:30%'>"+r[0]+"</th><td>"+esc(r[1])+"</td></tr>";}).join("");
-  var lr=[["見積金額",man(S.cost)],["補助金(予定・確定ではありません)",man(S.sub)],["頭金",man(S.down)],["借入額(見積−補助金−頭金)",man(S.principal)],
-    ["金利・返済年数",S.rate+"%・"+S.yrs+"年(元利均等)"],["月々のお支払い(目安)",yen(S.pay)]];
+  var pre=S.mSub>0&&S.sub>0&&S.pay0!==S.pay;
+  var lr=[["見積金額",man(S.cost)],["頭金",man(S.down)],["借入額(補助金を引く前)",man(S.P0)],["金利・返済年数",S.rate+"%・"+S.yrs+"年(元利均等)"]];
+  if(pre){
+    lr.push(["補助金が入るまでの月々(最初の"+S.mSub+"か月)",yen(S.pay0)]);
+    lr.push(["補助金(予定・確定ではありません)",man(S.sub)+"(入金後に返済へ充てる前提)"]);
+    lr.push(["補助金を返済に充てたあとの借入残高",man(S.balAfter)]);
+    lr.push(["補助金を返済に充てたあとの月々(残り"+(S.nMon-S.mSub)+"か月)",yen(S.pay)]);
+  }else{
+    lr.push(["補助金(予定・確定ではありません)",man(S.sub)]);
+    lr.push(["月々のお支払い(目安)",yen(S.pay)]);
+  }
   $("ps_loan").innerHTML=lr.map(function(r){return "<tr><th style='width:46%'>"+r[0]+"</th><td class='r'>"+esc(r[1])+"</td></tr>";}).join("");
   var netTxt=S.net<=0?"余り "+yen(-S.net):"負担 "+yen(S.net);
-  $("ps_kpi").innerHTML="<div>月々のローン返済<b>"+yen(S.pay)+"</b></div><div>電気代の減る分＋売電収入<br>("+S.lbl+" 月平均)<b>"+yen(S.b14)+"</b></div><div>実質の月々<br>("+S.lbl+")<b>"+netTxt+"</b></div>";
-  $("ps_phase").innerHTML="<tr><th>期間</th><th>月々の返済</th><th>電気代メリット(月平均)</th><th>実質の月々</th></tr>"+S.phaseRows.map(function(r){return "<tr><td>"+r.l+"</td><td class='r'>"+yen(S.pay)+"</td><td class='r'>"+yen(r.b)+"</td><td class='r'><b>"+(r.n<=0?"余り "+yen(-r.n):"負担 "+yen(r.n))+"</b></td></tr>";}).join("");
+  $("ps_kpi").innerHTML="<div>月々のローン返済"+(pre?"<br>(補助金を返済に充てたあと)":"")+"<b>"+yen(S.pay)+"</b></div><div>電気代の減る分＋売電収入<br>("+S.lbl+" 月平均)<b>"+yen(S.b14)+"</b></div><div>実質の月々<br>("+S.lbl+")<b>"+netTxt+"</b></div>";
+  $("ps_phase").innerHTML="<tr><th>期間</th><th>月々の返済</th><th>電気代メリット(月平均)</th><th>実質の月々</th></tr>"+S.phaseRows.map(function(r){return "<tr><td>"+r.l+"</td><td class='r'>"+yen(r.pay)+"</td><td class='r'>"+yen(r.b)+"</td><td class='r'><b>"+(r.n<=0?"余り "+yen(-r.n):"負担 "+yen(r.n))+"</b></td></tr>";}).join("");
   $("ps_ba").innerHTML="<div>いまの電気代<b>"+yen(S.nowM)+"</b></div><div>導入後に買う電気代<b>"+yen(S.afterM)+"</b></div><div>売電収入(1年目)<b>"+yen(S.saleM)+"</b></div>";
-  $("ps_baText").textContent=$("baSentence").textContent+" "+$("baNote").textContent.replace(/ 入力された請求額が[\s\S]*$/,"").replace(/検針票の請求額を入れると、その金額を使います。/,"");
+  $("ps_baText").textContent=$("baSentence").textContent;
+  $("ps_baNote").textContent=$("baNote").textContent.replace(/ 入力された請求額が[\s\S]*$/,"").replace(/検針票の請求額を入れると、その金額を使います。/,"");
   $("ps_cmp").innerHTML=$("cmpTable").innerHTML;
   $("ps_cmp").style.display=S.hasBat?"":"none";
   $("ps_h5").textContent=S.hasBat?"5. 蓄電池を入れると(1年目)":"5. 停電時について";
