@@ -39,7 +39,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--acc)}
 @media(max-width:760px){.g2{grid-template-columns:1fr}}
 .chk{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:.92rem}.chk input{width:auto;margin-top:5px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.kpi{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.kpi div{background:var(--accbg);border-radius:8px;padding:10px}.kpi small{display:block;color:var(--mute);font-size:.78rem}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.kpi div{min-width:0}.kpi .big{font-size:1.2rem;overflow-wrap:anywhere}.kpi div{background:var(--accbg);border-radius:8px;padding:10px}.kpi small{display:block;color:var(--mute);font-size:.78rem}
 tr.total td{font-weight:700;background:var(--accbg)}td.n{white-space:nowrap}
 .warnTxt{color:var(--warn);font-size:.85rem}.src li{font-size:.8rem;margin:2px 0}
 .banner{background:var(--warnbg);border:1px solid var(--warn);color:var(--warn);padding:8px 12px;border-radius:8px;font-size:.88rem;font-weight:700}
@@ -155,7 +155,7 @@ input[readonly]{opacity:.75}
 <details><summary>詳細設定(自家消費率・効率・単価の上昇 など)</summary>
 <div class="grid" style="margin-top:8px">
  <div><label>自家消費率(蓄電池なし・%)</label><input id="selfRate" type="number" value="35"></div>
- <div><label>蓄電池の使える容量(kWh・蓄電池の容量に合わせて自動。手で直せます)</label><input id="effKwh" type="number" step="0.1" value="10.1"></div>
+ <div><label>蓄電池の使える容量(kWh・蓄電池の容量に合わせて自動。手で直せます)</label><input id="effKwh" type="number" step="0.1" value="10.1"><button id="effReset" type="button" style="margin-top:4px">蓄電池の容量に合わせて自動に戻す</button></div>
  <div><label>充放電の往復効率(%)</label><input id="eff" type="number" value="85"></div>
  <div><label>天候で満充電にならない分を引いた利用率(%)</label><input id="fillRate" type="number" value="65"></div>
  <div><label>放電が夜の安い時間帯に当たる割合(%)</label><input id="nightShare" type="number" value="10"></div>
@@ -176,7 +176,7 @@ input[readonly]{opacity:.75}
 <div class="flow">
  <div><small>月々のローン返済</small><span class="big" id="rPay">-</span></div>
  <div><small id="lblBen">電気代の減る分＋売電収入(1〜4年目 月平均)</small><span class="big" id="rBenefit">-</span></div>
- <div><small id="lblNet">実質の月々の負担(1〜4年目・マイナスなら0円)</small><span class="big" id="rNet">-</span></div>
+ <div><small id="lblNet">実質の月々(1〜4年目・余りまたは負担)</small><span class="big" id="rNet">-</span></div>
 </div>
 <p id="rSentence" style="font-weight:600"></p>
 <table id="phaseTable"><thead><tr><th>期間</th><th>月々の返済</th><th>電気代メリット(月平均)</th><th>実質の月々(負担／余り)</th></tr></thead><tbody></tbody></table>
@@ -419,15 +419,15 @@ function render(){
   $("genNote").textContent="発電量の補正: 屋根の向き・勾配 "+(gf0.roof*100).toFixed(1)+"%(南向き最適=100%) × 地域 "+(gf0.reg*100).toFixed(1)+"%(東京=100%) × 影 "+(gf0.shade*100).toFixed(0)+"% = 合計 "+(gf0.roof*gf0.reg*gf0.shade*100).toFixed(1)+"%"+(num("slope")>10?"(勾配は10寸=45°までの値で計算)":"")+($("slope").value.trim()===""?"(勾配が未入力のため、0寸=水平として計算)":"");
   var hasBat=num("batKwh")>0;
   var y1=simYear(1,hasBat),y1n=simYear(1,false);
-  var n1=Math.max(1,Math.min(4,Math.floor(yrs))),lbl=n1===1?"1年目":"1〜"+n1+"年目";
+  var n1=Math.max(1,Math.min(4,Math.ceil(yrs))),lbl=n1===1?"1年目":"1〜"+n1+"年目";
   var b14=Math.round(avgMonthlyBenefit(1,n1,hasBat));
   $("lblBen").textContent="電気代の減る分＋売電収入("+lbl+" 月平均)";
-  $("lblNet").textContent="実質の月々の負担("+lbl+"・マイナスなら0円)";
+  $("lblNet").textContent="実質の月々("+lbl+"・余りまたは負担)";
   $("rPay").textContent=yen(pay);
   $("rBenefit").textContent=yen(b14);
   var net=pay-b14;
-  $("rNet").textContent=net<=0?"実質 ¥0":yen(net);
-  var yf=Math.max(1,Math.floor(yrs));var phr=[[1,4],[5,10],[11,Math.max(11,yf)]];
+  $("rNet").textContent=net<=0?"余り "+yen(-net):"負担 "+yen(net);
+  var yf=Math.max(1,Math.ceil(yrs));var phr=[[1,4],[5,10],[11,Math.max(11,yf)]];
   var tb=$("phaseTable").tBodies[0];tb.innerHTML="";var phaseRows=[];
   phr.forEach(function(p){
     if(p[0]>yf&&p[0]>11)return;
@@ -478,6 +478,10 @@ function render(){
   if(!(num("pvKw")>0))sw.push("太陽光の容量が0です");
   if(!(num("annual")>0))sw.push("年間の使用量が0です");
   if(hasBat&&num("effKwh")>num("batKwh"))sw.push("使える容量が蓄電池の容量を超えています");
+  if(cost>0&&down>0&&down+sub>cost)sw.push("頭金と補助金の合計が見積金額を超えています");
+  if(nowOver>0&&nowOver<saveM)sw.push("いまの電気代(請求額)が導入後の削減見込みより小さい値です");
+  if(!yrsBad&&yrs0!==Math.floor(yrs0))sw.push("返済年数は整数で入れてください");
+  if(cost/10000>100000)sw.push("見積金額が大きすぎます");
   window.__sheetWarn=sw;
   fillSheet({warn:sw,cost:cost,sub:sub,down:down,principal:principal,rate:rate,yrs:yrs,pay:pay,lbl:lbl,b14:b14,net:net,hasBat:hasBat,y1:y1,y1n:y1n,nowM:nowM,afterM:afterM,saleM:saleM,phaseRows:phaseRows,gf:gf0});
   $("stamp").textContent="作成日 "+new Date().toLocaleDateString("ja-JP")+" ／ 単価は東電2026年11月見直し後・補助金は令和8年度東京都の目安";
@@ -516,7 +520,7 @@ function fillSheet(S){
   $("ps_notes").innerHTML=nt?nt.innerHTML.replace(/ id="[^"]*"/g,"").replace(/<b>[\s\S]*?<\/b>/,"").replace("実際はお客様の検針票の単価を優先してください。","実際のお支払いは、検針票の単価で決まります。").replace(/<p class="note">[\s\S]*?<\/p>/,""):"";
   $("ps_stamp").textContent="作成日 "+new Date().toLocaleDateString("ja-JP")+" ／ 単価は東電2026年11月見直し後・補助金は令和8年度東京都の目安";
 }
-function togglePreview(on){document.querySelector("main").classList.toggle("previewing",on);window.scrollTo(0,0);}
+function togglePreview(on){document.querySelector("main").classList.toggle("previewing",on);if(on)window.scrollTo(0,0);else{var c=$("sheetCard");if(c)c.scrollIntoView();}}
 
 function drawChart(T){
   var svg=$("chart"),W=640,H=220,pl=36,pb=24,pt=10,mw=(W-pl)/12;
@@ -538,6 +542,7 @@ function drawChart(T){
 (function init(){
   document.querySelectorAll("#tabSim input[type=number]").forEach(function(e){if(!SIGNED[e.id]&&e.id!=="regionPct"&&!e.hasAttribute("min"))e.min=0;});
   var effTouched=false;
+  $("effReset").addEventListener("click",function(){effTouched=false;$("effKwh").value=Math.round(num("batKwh")*10.1/11.4*10)/10;render();});
   $("effKwh").addEventListener("input",function(){effTouched=true;});
   $("batKwh").addEventListener("input",function(){if(!effTouched){$("effKwh").value=Math.round(num("batKwh")*10.1/11.4*10)/10;}});
   var sel=$("plan");
@@ -549,14 +554,16 @@ function drawChart(T){
   for(var i=0;i<12;i++){var d=document.createElement("div");d.innerHTML='<label>'+(i+1)+'月 使用量(kWh)</label><input id="m'+i+'" type="number" step="1" min="0">';mi.appendChild(d);}
   fillMonths();
   function sumMonths(){var t=0;for(var k=0;k<12;k++){t+=Math.max(0,parseFloat($("m"+k).value)||0);}$("annual").value=Math.round(t);}
-  for(var k=0;k<12;k++){$("m"+k).addEventListener("input",function(){sumMonths();pasted=true;$("pasteNote").textContent="月ごとの値を直しました(年間の使用量は合計 "+Math.round($("annual").value).toLocaleString()+" kWh)。";});}
+  function blanksNote(){var b=0;for(var k=0;k<12;k++){if($("m"+k).value.trim()==="")b++;}return b>0?"(空欄の"+b+"か月は0として足しています)":"";}
+  for(var k=0;k<12;k++){$("m"+k).addEventListener("input",function(){sumMonths();pasted=true;$("pasteNote").textContent="月ごとの値を直しました(年間の使用量は合計 "+Math.round($("annual").value).toLocaleString()+" kWh)。"+blanksNote();});}
   var PASTE_DEF="空欄のままなら、年間の使用量から月ごとの形を推定します。月ごとに直接入れても構いません(年間の使用量は合計に変わります)。";
   var pasted=false;
   function pasteMeter(){
-    var t=$("pasteMeter").value.replace(/[０-９．，]/g,function(c){return c==="，"?",":(c==="．"?".":String.fromCharCode(c.charCodeAt(0)-0xFEE0));});
-    t=t.replace(/\d{1,2}\s*月/g," ");
-    t=t.replace(/(\d),(?=\d{3}(?!\d))/g,"$1");
-    var nums=(t.match(/\d+(?:\.\d+)?/g)||[]).map(Number);
+    var raw=$("pasteMeter").value.replace(/[０-９．，]/g,function(c){return c==="，"?",":(c==="．"?".":String.fromCharCode(c.charCodeAt(0)-0xFEE0));});
+    raw=raw.replace(/\d{1,2}\s*月/g," ");
+    var pick=function(t){return (t.match(/\d+(?:\.\d+)?/g)||[]).map(Number);};
+    var nA=pick(raw),nB=pick(raw.replace(/(\d),(?=\d{3}(?!\d))/g,"$1"));
+    var nums=nA.length===12?nA:(nB.length===12?nB:nA);
     if($("pasteMeter").value.trim()===""){$("pasteNote").textContent=PASTE_DEF;return;}
     if(!nums.length){$("pasteNote").textContent="数字が見つかりません。12か月分の使用量(kWh)を貼り付けてください。";return;}
     if(nums.length!==12){$("pasteNote").textContent="数字が"+nums.length+"個あります。12か月分(12個)を貼り付けてください。";return;}
@@ -601,7 +608,7 @@ function drawChart(T){
   }
   function subHint(){
     var c=subCalc(),cur=parseFloat($("subsidy").value)||0,a=Math.round(c.total/1000)/10;
-    $("subHint").textContent="自動計算: "+a.toFixed(1)+"万円(太陽光 "+(c.pv/10000).toFixed(1)+"万円("+c.eff+"kW)＋蓄電池 "+(c.bat/10000).toFixed(1)+"万円)。陸屋根・機能性PVの上乗せは含みません"+(num("batKwh")>0&&!$("pvOk").checked?"。太陽光がないため、蓄電池の補助は対象外として計算しています":"")+(Math.abs(cur-a)>0.05?" ／ いまは手で入れた金額です":"");
+    $("subHint").textContent="自動計算: "+a.toFixed(1)+"万円(太陽光 "+(c.pv/10000).toFixed(1)+"万円("+c.eff+"kW)＋蓄電池 "+(c.bat/10000).toFixed(1)+"万円)。陸屋根・機能性PVの上乗せは含みません"+(num("batKwh")>0&&!$("pvOk").checked?"。「太陽光が既設、または同時に設置する」のチェックが外れているため、蓄電池の補助は対象外として計算しています":"")+(Math.abs(cur-a)>0.05?" ／ いまは手で入れた金額です":"");
   }
   function applySub(force){
     var a=Math.round(subCalc().total/1000)/10;
