@@ -513,7 +513,7 @@ function render(){
   if(!(num("annual")>0))sw.push("年間の使用量が0です");
   if(hasBat&&num("effKwh")>num("batKwh"))sw.push("使える容量が蓄電池の容量を超えています");
   if(cost>0&&down>0&&down+sub>cost)sw.push("頭金と補助金の合計が見積金額を超えています");
-  if(pending)sw.push("いまの電気代が未入力です(提案書の電気代欄は「未入力」になります)");
+  if(pending&&$("c_ba").checked)sw.push("いまの電気代が未入力です(お客様に伺って入力するか、提案書の項目「電気代のイメージ」のチェックを外してください)");
   if(nowOver>0&&nowOver<saveM)sw.push("いまの電気代(請求額)が導入後の削減見込みより小さい値です");
   if(!yrsBad&&yrs0!==Math.floor(yrs0))sw.push("返済年数は整数で入れてください");
   if(cost/10000>100000)sw.push("見積金額が大きすぎます");
