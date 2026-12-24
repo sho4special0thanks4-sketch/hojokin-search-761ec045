@@ -1,36 +1,36 @@
 {
-  "fetched_at": "2026-12-23T17:58:06+09:00",
+  "fetched_at": "2026-12-24T18:07:25+09:00",
   "items": {
     "window": {
-      "asof": "2026-12-23T00:00",
+      "asof": "2026-12-24T00:00",
       "pct": 51,
       "label": "先進的窓リノベ2026",
       "url": "https://window-renovation2026.env.go.jp/",
       "ok": true,
       "stale": false,
       "error": null,
-      "fetched_at": "2026-12-23T17:58:06+09:00"
+      "fetched_at": "2026-12-24T18:07:25+09:00"
     },
     "kyuto": {
-      "asof": "2026-12-23T00:00",
+      "asof": "2026-12-24T00:00",
       "pct": 72,
-      "removal_pct": 35,
+      "removal_pct": 36,
       "label": "給湯省エネ2026",
       "url": "https://kyutou-shoene2026.meti.go.jp/",
       "ok": true,
       "stale": false,
       "error": null,
-      "fetched_at": "2026-12-23T17:58:06+09:00"
+      "fetched_at": "2026-12-24T18:07:25+09:00"
     },
     "mirai_reform": {
-      "asof": "2026-12-23T00:00",
+      "asof": "2026-12-24T00:00",
       "pct": 26,
       "label": "みらいエコ住宅2026（リフォーム）",
       "url": "https://mirai-eco2026.mlit.go.jp/",
       "ok": true,
       "stale": false,
       "error": null,
-      "fetched_at": "2026-12-23T17:58:06+09:00"
+      "fetched_at": "2026-12-24T18:07:25+09:00"
     }
   },
   "errors": []
